@@ -1,5 +1,8 @@
 resource "aws_security_group" "roboshop" {
-  for_each = local.components
+  for_each = merge(
+    { for name, database in var.databases : name => database.port },
+    { for name, application in var.applications : name => application.port },
+  )
 
   name        = "${each.key}-${var.environment}"
   description = "RoboShop ${each.key} ${var.environment} SSH and application access"
@@ -14,7 +17,7 @@ resource "aws_security_group" "roboshop" {
   }
 
   dynamic "ingress" {
-    for_each = contains(keys(local.databases), each.key) ? [each.value.port] : []
+    for_each = contains(keys(var.databases), each.key) ? [each.value] : []
 
     content {
       description = "${each.key} application"
@@ -26,7 +29,7 @@ resource "aws_security_group" "roboshop" {
   }
 
   dynamic "ingress" {
-    for_each = contains(keys(local.applications), each.key) ? [each.value.port] : []
+    for_each = contains(keys(var.applications), each.key) ? [each.value] : []
 
     content {
       description     = "${each.key} from load balancer"
@@ -52,7 +55,7 @@ resource "aws_security_group" "roboshop" {
 }
 
 resource "aws_security_group" "alb" {
-  for_each = local.applications
+  for_each = var.applications
 
   name        = "${each.key}-${var.environment}-alb"
   description = "RoboShop ${each.key} ${var.environment} load balancer"
